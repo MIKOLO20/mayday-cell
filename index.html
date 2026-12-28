@@ -183,5 +183,27 @@ draw();size();if(!still)flow();
   draw();
 })();
 </script>
+<script>
+(function(){
+  const basePlay=play;
+  play=function(move){
+    if(over) return;
+    basePlay(move);
+    if(over) return;
+    let extra='';
+    if(blocked && Math.random()<0.3){
+      blocked=false;
+      extra='The virus mutated and shrugged off my defences! Block it again!';
+    } else if(Math.random()<0.2){
+      virus=Math.min(95,virus+10);
+      extra='A burst! The virus just made a flood of copies!';
+    }
+    if(extra){
+      say($('say').textContent+' '+extra);
+      draw();
+    }
+  };
+})();
+</script>
 </body>
 </html>
