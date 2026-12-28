@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mayday Cell</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--slide:#f7e9f0;--ink:#2d1650;--cyto:#e9a9c6;--nucleus:#5b2a86;--virus:#d7263d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--slide);color:var(--ink);font:17px/1.5 Nunito,sans-serif;text-align:center;padding:20px}
+main{max-width:460px;margin:auto}
+h1{font:700 2.6rem Fraunces,serif;margin:0}
+#lens{width:min(320px,100%);border-radius:50%;border:14px solid var(--ink);background:#fff8fb;margin:12px auto;display:block}
+#cell{transform-origin:160px 160px;animation:breathe 3s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.05) rotate(3deg)}}
+#say{font:700 1.2rem Fraunces,serif;min-height:4em}
+meter{width:65%;height:14px;vertical-align:middle}
+button{font:700 1rem Nunito,sans-serif;background:var(--nucleus);color:#fff;border:0;border-radius:30px;padding:12px 20px;margin:5px;cursor:pointer}
+button:disabled{opacity:.35}
+button:focus-visible{outline:3px solid var(--virus)}
+@media(prefers-reduced-motion:reduce){#cell{animation:none}}
+
+:root{--slide:#14063a;--ink:#f8efff}
+body{background:var(--slide);min-height:100vh}
+#blood{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+main{background:rgba(20,6,58,.72);border-radius:32px;padding:20px}
+h1{text-shadow:0 0 18px #ff7ac8}
+#lens{border-color:#8ff5e6;background:radial-gradient(#fff 30%,#c9b6ff);box-shadow:0 0 40px #8ff5e6,0 0 90px #7b3fe4}
+button{background:#8ff5e6;color:#14063a}
+#temp{font:700 1.1rem Fraunces,serif;margin:0}
+</style>
+</head>
+<body>
+<main>
+<h1>Mayday Cell</h1>
+<svg id="lens" viewBox="0 0 320 320" role="img" aria-label="A cell under a microscope">
+  <g id="cell">
+    <path id="body" fill="#e9a9c6" stroke="#5b2a86" stroke-width="4" d="M160 45C225 40 285 95 272 165C285 235 220 280 155 270C85 285 38 225 50 160C40 95 95 50 160 45Z"/>
+    <circle cx="178" cy="150" r="48" fill="#5b2a86"/>
+    <circle cx="190" cy="138" r="13" fill="#2d1650"/>
+    <ellipse cx="108" cy="205" rx="28" ry="13" fill="#b4568c"/>
+    <ellipse cx="105" cy="112" rx="24" ry="11" fill="#b4568c" transform="rotate(-35 105 112)"/>
+  </g>
+  <g id="bugs" fill="#d7263d"></g>
+</svg>
+<p id="say" aria-live="polite"></p>
+<p>Energy <meter id="e" min="0" max="100"></meter></p>
+<p>Virus <meter id="v" min="0" max="100"></meter></p>
+<div id="moves">
+  <button data-m="warn">Warn neighbours</button>
+  <button data-m="block">Block the virus</button>
+  <button data-m="flag">Raise a flag</button>
+  <button data-m="rest">Rest</button>
+</div>
+<button id="again">Start a new call</button>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const cost = {warn:30, block:40, flag:40, rest:0};
+let energy, virus, warned, blocked, over;
+
+function load(){ try { return localStorage.getItem('maydayLast'); } catch(e){ return null; } }
+function save(x){ try { localStorage.setItem('maydayLast', x); } catch(e){} }
+
+function say(text){
+  $('say').textContent = text;
+  if (window.speechSynthesis) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.pitch = 1.4;
+    speechSynthesis.speak(u);
+  }
+}
+
+function draw(){
+  $('e').value = energy;
+  $('v').value = virus;
+  let dots = '';
+  for (let i = 0; i < virus / 5; i++) {
+    const a = i * 2.4, r = 55 + (i * 23) % 60;
+    dots += `<circle cx="${160 + r * Math.cos(a)}" cy="${160 + r * Math.sin(a)}" r="7" stroke="#d7263d" stroke-width="4" stroke-dasharray="2 3"/>`;
+  }
+  $('bugs').innerHTML = dots;
+  document.querySelectorAll('#moves button').forEach(b => b.disabled = over || energy < cost[b.dataset.m]);
+}
+
+function start(){
+  energy = 100; virus = 20; warned = blocked = over = false;
+  const last = load();
+  draw();
+  say(last === 'win' ? 'You again! You saved my neighbours last time. Do it once more!'
+    : last === 'lose' ? 'You again! Last time the virus beat us. Sound the alarm early!'
+    : 'Mayday! A virus just got inside me! What do we do?');
+}
+
+function end(result, text){
+  over = true;
+  save(result);
+  say(text);
+}
+
+function play(move){
+  if (over) return;
+  energy -= cost[move];
+  let line;
+  if (move === 'warn') { warned = true; line = 'Interferon sent! Neighbours, raise your defences!'; }
+  else if (move === 'block') {
+    if (warned) { blocked = true; line = 'My antiviral proteins are slowing it down!'; }
+    else line = 'My defences are not switched on. We need an alarm first!';
+  }
+  else if (move === 'flag') {
+    if (blocked) {
+      end('win', 'A T cell sees my flag. I must go, but my neighbours are safe. We won! Science: interferon switches on antiviral defences, and T cells destroy infected cells.');
+      return draw();
+    }
+    line = 'The virus is hiding my flag! Slow it down first.';
+  }
+  else { energy = Math.min(100, energy + 20); line = 'Catching my breath...'; }
+
+  virus += blocked ? 5 : 20;
+  if (virus >= 100) end('lose', 'The virus has spread. Next time, warn my neighbours first, then block it, then raise the flag.');
+  else say(line);
+  draw();
+}
+
+document.querySelectorAll('#moves button').forEach(b => b.onclick = () => play(b.dataset.m));
+$('again').onclick = start;
+start();
+</script>
+<canvas id="blood" aria-hidden="true"></canvas>
+<script>
+const c=$('blood'),g=c.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function size(){c.width=innerWidth;c.height=innerHeight;if(still)flow()}
+const cells=Array.from({length:38},()=>({x:Math.random(),y:Math.random(),r:12+Math.random()*34,s:.0004+Math.random()*.0012,t:Math.random()*6}));
+function flow(){
+  const hot=(virus-20)/80, W=c.width, H=c.height;
+  const bg=g.createRadialGradient(W/2,H/2,50,W/2,H/2,Math.max(W,H));
+  bg.addColorStop(0,`rgb(${60+120*hot},20,${130-90*hot})`);
+  bg.addColorStop(1,'#0d0326');
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  for(const p of cells){
+    if(!still){p.x=(p.x+p.s*(1+2*hot))%1.1;p.t+=.01}
+    g.save();g.translate(p.x*W-30,p.y*H+Math.sin(p.t)*18);g.rotate(p.t/3);g.scale(1,.65);
+    g.globalAlpha=.25+p.r/100;
+    g.fillStyle='#e0356b';g.beginPath();g.arc(0,0,p.r,0,7);g.fill();
+    g.fillStyle='#8d1748';g.beginPath();g.arc(0,0,p.r*.5,0,7);g.fill();
+    g.restore();
+  }
+  if(!still)requestAnimationFrame(flow);
+}
+const temp=document.createElement('p');temp.id='temp';$('say').before(temp);
+const oldDraw=draw;
+draw=function(){
+  oldDraw();
+  temp.textContent='Body temperature: '+(37+Math.max(0,virus-20)*.03).toFixed(1)+'°C';
+};
+addEventListener('resize',size);
+draw();size();if(!still)flow();
+</script>
+<script>
+(function(){
+  const NS='http://www.w3.org/2000/svg';
+  const cell=document.getElementById('cell');
+  const f=document.createElementNS(NS,'g');
+  f.innerHTML='<circle cx="164" cy="138" r="9" fill="#fff"/><circle cx="194" cy="138" r="9" fill="#fff"/><circle id="pl" cx="164" cy="138" r="4" fill="#14063a"/><circle id="pr" cx="194" cy="138" r="4" fill="#14063a"/><path id="mouth" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" d="M165 168Q179 178 193 168"/>';
+  cell.appendChild(f);
+  const mouth=document.getElementById('mouth');
+  const prevDraw=draw;
+  draw=function(){
+    prevDraw();
+    let d,dy=0;
+    if(over&&virus<100){d='M163 166Q179 184 195 166';}
+    else if(virus>=100){d='M165 176Q179 160 193 176';dy=3;}
+    else if(energy<30){d='M166 172L192 172';dy=2;}
+    else if(virus>60){d='M165 174Q171 164 179 174Q187 164 193 174';dy=-2;}
+    else{d='M165 168Q179 178 193 168';}
+    mouth.setAttribute('d',d);
+    document.getElementById('pl').setAttribute('cy',138+dy);
+    document.getElementById('pr').setAttribute('cy',138+dy);
+  };
+  draw();
+})();
+</script>
+</body>
+</html>
